@@ -75,6 +75,11 @@ class Document extends DOMDocument {
 			"xmlns:xlink",
 			"http://www.w3.org/1999/xlink"
 		);
+		$this->article->setAttributeNS(
+			"http://www.w3.org/2000/xmlns/",
+			"xmlns:mml",
+			"http://www.w3.org/1998/Math/MathML"
+		);
 		foreach (self::ARTICLE_ATTRIBUTES as $key => $value)
 			$this->article->setAttribute($key, $value);
 
