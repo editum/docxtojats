@@ -69,6 +69,11 @@ class Par extends Element {
 				$fn = new Footnote($content);
 				$this->appendChild($fn);
 				$fn->setContent();
+			} elseif ($class === 'docx2jats\objectModel\body\Formula') {
+				$formula = new Formula($content);
+				$this->appendChild($formula);
+				$formula->setContent();
+				$prevTextRefs = [];
 			} else {
 				// Write links to references from Mendeley plugin for LibreOffice Writer
 				/* @var $content \docx2jats\objectModel\body\Text */

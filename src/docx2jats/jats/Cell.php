@@ -56,6 +56,21 @@ class Cell extends Element {
 			$this->appendContent($content, $this, $tid);
 		}
 
+		// Remove empty <p> elements inside the cell before unwrapping single paragraph
+		$emptyParagraphs = [];
+		foreach ($this->childNodes as $child) {
+			if ($child instanceof \DOMElement
+				&& $child->tagName === 'p'
+				&& trim($child->textContent) === ''
+				&& $child->getElementsByTagName('*')->length === 0
+			) {
+				$emptyParagraphs[] = $child;
+			}
+		}
+		foreach ($emptyParagraphs as $emptyP) {
+			$this->removeChild($emptyP);
+		}
+
 		// If there is one paragraph or the content is ment to be inline, remove the paragraph
 		if ($this->childNodes->count() == 1 
 			&& $this->childNodes[0] instanceof \DOMElement

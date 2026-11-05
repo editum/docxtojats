@@ -50,6 +50,10 @@ abstract class Element extends \DOMElement {
 			case "docx2jats\objectModel\body\Footnote":
 				$name = 'fn';
 				break;
+			case "docx2jats\objectModel\body\Formula":
+				/* @var $dataObject \docx2jats\objectModel\body\Formula */
+				$name = $dataObject->isInline() ? 'inline-formula' : 'disp-formula';
+				break;
 		}
 
 		/*

@@ -156,7 +156,8 @@ class Document extends DOMDocument {
 
 	private function cleanContent(): void {
 		$xpath = new \DOMXPath($this);
-		$nodesToRemove = $xpath->query("//body//*[not(normalize-space()) and not(.//@*) and not(self::td)]");
+		$xpath->registerNamespace('mml', 'http://www.w3.org/1998/Math/MathML');
+		$nodesToRemove = $xpath->query("//body//*[not(normalize-space()) and not(.//@*) and not(self::td) and not(.//mml:math) and not(ancestor-or-self::mml:math)]");
 		foreach ($nodesToRemove as $nodeToRemove) {
 			$nodeToRemove->parentNode->removeChild($nodeToRemove);
 		}

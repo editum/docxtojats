@@ -58,7 +58,7 @@ class Par extends DataObject {
 		parent::__construct($domElement, $ownerDocument, $parent);
 		$this->defineType();
 		$this->properties = $this->setProperties('w:pPr/child::node()');
-		$this->text = $this->setContent('w:r|w:hyperlink');
+		$this->text = $this->setContent('w:r|w:hyperlink|m:oMathPara|m:oMath');
 		$this->type = $this->defineType();
 		$this->headingLevel = $this->setHeadingLevel();
 		$this->numberingLevel = $this->setNumberingLevel();
@@ -114,11 +114,17 @@ class Par extends DataObject {
 				} else {
 					$footnotes = $this->getXpath()->query('w:footnoteReference', $contentNode);
 					$endnotes = $this->getXpath()->query('w:endnoteReference', $contentNode);
+					$mathChildren = $this->getXpath()->query('m:oMathPara|m:oMath', $contentNode);
 					// It's a common text node
-					if ($footnotes->length == 0 && $endnotes->length == 0) {
+					if ($footnotes->length == 0 && $endnotes->length == 0 && $mathChildren->length == 0) {
 						$text = new Text($contentNode, $this->getOwnerDocument());
 						$content[] = $text;
 						continue;
+					}
+					// It may have inline/block math inside the run
+					foreach ($mathChildren as $mathChild) {
+						$isInline = ($mathChild->localName === 'oMath');
+						$content[] = new Formula($mathChild, $this->getOwnerDocument(), $this, $isInline);
 					}
 					// It may have footnotes
 					foreach ($footnotes as $note) {
@@ -145,6 +151,10 @@ class Par extends DataObject {
 					$href->setLink();
 					$content[] = $href;
 				}
+			} elseif ($contentNode->localName === "oMathPara") {
+				$content[] = new Formula($contentNode, $this->getOwnerDocument(), $this, false);
+			} elseif ($contentNode->localName === "oMath") {
+				$content[] = new Formula($contentNode, $this->getOwnerDocument(), $this, true);
 			}
 		}
 
@@ -401,7 +411,8 @@ class Par extends DataObject {
 	public function toString(): string {
 		$text = '';
 		foreach ($this->getContent() as $content) {
-			if (get_class($content) !== 'docx2jats\objectModel\body\Text') continue;
+			$class = get_class($content);
+			if ($class !== 'docx2jats\objectModel\body\Text' && $class !== 'docx2jats\objectModel\body\Formula') continue;
 			$text .= $content->getContent();
 		}
 		return $text;

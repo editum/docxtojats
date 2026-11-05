@@ -175,6 +175,7 @@ class Document {
 
 		$this->ooxmlDocument = $ooxmlDocument;
 		self::$xpath = new \DOMXPath($this->ooxmlDocument);
+		self::$xpath->registerNamespace('m', 'http://schemas.openxmlformats.org/officeDocument/2006/math');
 		$this->findBookmarks();
 
 		// Append footnotes to the document with format, as they were another '//w:body' each
@@ -182,6 +183,7 @@ class Document {
 		if ($footnotes) {
 			self::$relationshipsXpath = &$this->relationshipsXpathList[self::K_FOOTNOTES_RELATIONSHIPS];
 			$footnotesXpath = new \DOMXPath($footnotes);
+			$footnotesXpath->registerNamespace('m', 'http://schemas.openxmlformats.org/officeDocument/2006/math');
 			$footnotes = $footnotesXpath->query('//w:footnotes')->item(0);
 			$this->extractNotes($footnotes, 'w:footnote', $this->footnotesContent);
 		}
@@ -191,6 +193,7 @@ class Document {
 		if ($endnotes) {
 			self::$relationshipsXpath = &$this->relationshipsXpathList[self::K_ENDNOTES_RELATIONSHIPS];
 			$endnotesXpath = new \DOMXPath($endnotes);
+			$endnotesXpath->registerNamespace('m', 'http://schemas.openxmlformats.org/officeDocument/2006/math');
 			$endnotes = $endnotesXpath->query('//w:endnotes')->item(0);
 			$this->extractNotes($endnotes, 'w:endnote', $this->endnotesContent);
 		}
