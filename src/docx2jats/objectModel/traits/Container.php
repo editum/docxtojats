@@ -1,5 +1,6 @@
 <?php namespace docx2jats\objectModel\traits;
 
+use docx2jats\objectModel\body\Formula;
 use docx2jats\objectModel\body\Image;
 use docx2jats\objectModel\body\Par;
 use docx2jats\objectModel\body\Reference;
@@ -15,6 +16,7 @@ trait Container
 	private $elsAreFigures = [];
 	private $currentFigureId = 1;
 	private $currentTableId = 1;
+	private $currentFormulaId = 1;
 
 	/**
 	 * @param $childNode
@@ -149,7 +151,11 @@ trait Container
 						}
 					} else {
 						$par = new Par($childNode, $this->getOwnerDocument(), $this !== $this->getOwnerDocument() ? $this : null);
-						if (in_array(Par::DOCX_PAR_REF, $par->getType())) {
+						if ($par->getStandaloneFormula() !== null) {
+							$formula = $par->getStandaloneFormula();
+							$formula->setFormulaId($this->currentFormulaId++);
+							$content[] = $formula;
+						} elseif (in_array(Par::DOCX_PAR_REF, $par->getType())) {
 							if (!empty(trim($par->toString()))) {
 								$reference = new Reference($par->toString());
 								$this->addReference($reference);
@@ -164,6 +170,13 @@ trait Container
 					}
 					break;
 				case "w:tbl":
+					$formula = Formula::fromEquationTable($childNode, $this->getOwnerDocument(), $this !== $this->getOwnerDocument() ? $this : null);
+					if ($formula !== null) {
+						$formula->setFormulaId($this->currentFormulaId++);
+						$content[] = $formula;
+						break;
+					}
+
 					$table = new Table($childNode, $this->getOwnerDocument());
 					$content[] = $table;
 					$this->elsAreTables[] = count($content)-1;

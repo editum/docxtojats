@@ -2,8 +2,10 @@
 
 use docx2jats\jats\Graphic as JatsGraphic;
 use docx2jats\jats\Figure as JatsFigure;
+use docx2jats\jats\Formula as JatsFormula;
 use docx2jats\jats\Par as JatsPar;
 use docx2jats\jats\Table as JatsTable;
+use docx2jats\objectModel\body\Formula;
 use docx2jats\objectModel\body\Image;
 use docx2jats\objectModel\body\Par;
 use docx2jats\objectModel\body\Table;
@@ -194,6 +196,16 @@ trait Container
                 }
                 $parent->appendChild($figure);
                 $figure->setContent($prefix);
+                break;
+            // Display formulas (standalone or extracted from 1-row equation layout tables)
+            case "docx2jats\objectModel\body\Formula":
+                if ($this->debug) printf(" Formula\n");
+                /** @var Formula $content */
+                $prefix = (__CLASS__ === 'docx2jats\jats\Cell') ? $pid : null;
+                $formula = new JatsFormula($content);
+                $parent->appendChild($formula);
+                $formula->setContent($prefix);
+                $this->startList = true;
                 break;
             default:
                 if ($this->debug) printf(" not implemented yet\n");

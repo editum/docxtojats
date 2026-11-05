@@ -21,14 +21,32 @@ class Formula extends Element {
 		parent::__construct($dataObject);
 	}
 
-	public function setContent(): void {
+	public function setContent(?string $prefix = null): void {
 		/** @var ModelFormula $formula */
 		$formula = $this->getDataObject();
-		foreach ($formula->getMathNodes() as $mathNode) {
-			$mmlNode = self::convertOmmlNode($mathNode, $this->ownerDocument);
-			if ($mmlNode !== null) {
-				$this->appendChild($mmlNode);
+		if (!$formula->isInline() && $formula->getFormulaId() > 0) {
+			$this->setAttribute('id', ($prefix ?? '') . 'e' . $formula->getFormulaId());
+		}
+
+		foreach ($formula->getItems() as $item) {
+			if (($item['type'] ?? '') === 'math' && isset($item['node']) && $item['node'] instanceof \DOMElement) {
+				$mmlNode = self::convertOmmlNode($item['node'], $this->ownerDocument);
+				if ($mmlNode !== null) {
+					$this->appendChild($mmlNode);
+				}
+			} elseif (($item['type'] ?? '') === 'text' && isset($item['text']) && $item['text'] !== '') {
+				$mmlMath = $this->ownerDocument->createElementNS(self::MATHML_NS, 'mml:math');
+				$mmlText = $this->ownerDocument->createElementNS(self::MATHML_NS, 'mml:mtext');
+				$mmlText->appendChild($this->ownerDocument->createTextNode($item['text']));
+				$mmlMath->appendChild($mmlText);
+				$this->appendChild($mmlMath);
 			}
+		}
+
+		if ($formula->getLabel() !== null && $formula->getLabel() !== '') {
+			$labelEl = $this->ownerDocument->createElement('label');
+			$labelEl->appendChild($this->ownerDocument->createTextNode($formula->getLabel()));
+			$this->appendChild($labelEl);
 		}
 	}
 
@@ -578,3 +596,4 @@ class Formula extends Element {
 		return ($val === '1' || $val === 'on' || $val === 'true');
 	}
 }
+

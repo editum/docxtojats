@@ -54,6 +54,9 @@ class Par extends DataObject {
 	public $hasBookmarks = false;
 	public $fldCharRefPos = array(); // position of bookmarks in the content
 
+	/** @var Formula|null */
+	private $standaloneFormula = null;
+
 	public function __construct(\DOMElement $domElement, Document $ownerDocument, DataObject $parent = null) {
 		parent::__construct($domElement, $ownerDocument, $parent);
 		$this->defineType();
@@ -65,6 +68,86 @@ class Par extends DataObject {
 		$this->numberingId = $this->setNumberingId();
 		$this->numberingItemProp = $this->setNumberingItemProp();
 		$this->numberingType = $this->extractNumberingType();
+		$this->detectStandaloneFormula();
+	}
+
+	/**
+	 * If this paragraph consists solely of one or more formulas and an optional trailing equation label (e.g. "(4)"),
+	 * promotes it to a standalone display Formula with label.
+	 */
+	private function detectStandaloneFormula(): void {
+		if (
+			in_array(self::DOCX_PAR_HEADING, $this->type) ||
+			in_array(self::DOCX_PAR_LIST, $this->type) ||
+			in_array(self::DOCX_PAR_REF, $this->type)
+		) {
+			return;
+		}
+
+		$formulas = array();
+		$trailingText = '';
+		$seenTrailingText = false;
+
+		foreach ($this->text as $item) {
+			if ($item instanceof Formula) {
+				if ($seenTrailingText) {
+					// A formula after trailing text means this is mixed inline text and math
+					return;
+				}
+				$formulas[] = $item;
+			} elseif ($item instanceof Text) {
+				$raw = $item->getContent();
+				if (trim($raw) === '') {
+					continue;
+				}
+				if (empty($formulas)) {
+					// Non-empty text before the first formula means inline math inside a prose paragraph
+					return;
+				}
+				$seenTrailingText = true;
+				$trailingText .= $raw;
+			} else {
+				// Has Field, Footnote, or Endnote
+				return;
+			}
+		}
+
+		if (empty($formulas)) {
+			return;
+		}
+
+		$label = null;
+		if ($seenTrailingText) {
+			if (!preg_match(Formula::LABEL_REGEX, $trailingText)) {
+				return;
+			}
+			$label = preg_replace('/\s+/u', '', trim($trailingText));
+		}
+
+		$allMathNodes = array();
+		foreach ($formulas as $f) {
+			foreach ($f->getMathNodes() as $mNode) {
+				$allMathNodes[] = $mNode;
+			}
+		}
+
+		if (empty($allMathNodes)) {
+			return;
+		}
+
+		$primary = $formulas[0];
+		$primary->setInline(false);
+		$primary->setMathNodes($allMathNodes);
+		if ($label !== null) {
+			$primary->setLabel($label);
+		}
+
+		$this->standaloneFormula = $primary;
+		$this->text = array($primary);
+	}
+
+	public function getStandaloneFormula(): ?Formula {
+		return $this->standaloneFormula;
 	}
 
 	/**
