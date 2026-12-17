@@ -157,9 +157,23 @@ class Document extends DOMDocument {
 	private function cleanContent(): void {
 		$xpath = new \DOMXPath($this);
 		$xpath->registerNamespace('mml', 'http://www.w3.org/1998/Math/MathML');
+		$inlineFormattingTags = ['bold', 'italic', 'underline', 'sup', 'sub', 'monospace', 'sc', 'strike'];
 		$nodesToRemove = $xpath->query("//body//*[not(normalize-space()) and not(.//@*) and not(self::td) and not(.//mml:math) and not(ancestor-or-self::mml:math)]");
 		foreach ($nodesToRemove as $nodeToRemove) {
-			$nodeToRemove->parentNode->removeChild($nodeToRemove);
+			if (!$nodeToRemove->parentNode) {
+				continue;
+			}
+			// Preserve spaces inside whitespace-only inline formatting runs (e.g. <bold> </bold>)
+			// so adjacent runs do not concatenate into a single word ("Tabla I.Distribución").
+			if (in_array($nodeToRemove->nodeName, $inlineFormattingTags, true)
+				&& $nodeToRemove->textContent !== ''
+				&& $nodeToRemove->previousSibling !== null
+				&& $nodeToRemove->nextSibling !== null
+			) {
+				$nodeToRemove->parentNode->replaceChild($this->createTextNode(' '), $nodeToRemove);
+			} else {
+				$nodeToRemove->parentNode->removeChild($nodeToRemove);
+			}
 		}
 	}
 
