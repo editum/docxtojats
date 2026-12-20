@@ -54,12 +54,13 @@ abstract class InfoBlock extends DataObject
             $labelNumber = Document::$xpath->query('./w:fldSimple//w:t', $el)[0];
             $label = array_shift($parts);
             $label .= is_null($labelNumber) && count($parts) > 1 ? array_shift($parts) : $labelNumber->nodeValue;
-            $this->label = rtrim($label, "\n\r\t\v\0:- ");
+            $this->label = preg_replace('/[\s.:;—–-]+$/u', '', $label);
         }
         // TODO extract title and description, if there is more than one part for the title
         if (!empty($parts)) {
             $title = implode(' ', $parts);
-            $this->title = trim($title, "\n\r\t\v\0:- ");
+            $title = preg_replace('/^[\s.:;—–-]+/u', '', $title);
+            $this->title = preg_replace('/[\s:—–-]+$/u', '', $title);
         }
 
         // Caption may have bookmarks that are pointed from outside the table, retrieve their IDs;
