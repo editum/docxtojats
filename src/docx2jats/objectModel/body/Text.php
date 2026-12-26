@@ -11,6 +11,7 @@
 
 use docx2jats\objectModel\DataObject;
 use docx2jats\objectModel\Document;
+use docx2jats\objectModel\SymbolFontMapper;
 use docx2jats\objectModel\traits\Bookmarkable;
 
 class Text extends DataObject {
@@ -32,7 +33,7 @@ class Text extends DataObject {
 	public function __construct(\DOMElement $domElement, Document $ownerDocument) {
 		parent::__construct($domElement, $ownerDocument);
 		$this->properties = $this->setProperties('w:rPr/child::node()');
-		$this->text = $this->setText('w:t');
+		$this->text = $this->setText('w:t|w:sym');
 		$this->type = $this->setType();
 		$this->setBookmarks();
 	}
@@ -43,10 +44,17 @@ class Text extends DataObject {
 
 	private function setText(string $xpathExpression) {
 		$stringText = '';
+		$runFont = SymbolFontMapper::extractRunFont($this->getDomElement(), $this->getXpath());
 		$contentNodes = $this->getXpath()->evaluate($xpathExpression, $this->getDomElement());
 		/* @var $contentNode \DOMElement */
 		foreach ($contentNodes as $contentNode) {
-			$stringText = $stringText . $contentNode->nodeValue;
+			if ($contentNode->nodeName === 'w:sym') {
+				$symFont = $contentNode->hasAttribute('w:font') ? $contentNode->getAttribute('w:font') : $runFont;
+				$symChar = $contentNode->hasAttribute('w:char') ? $contentNode->getAttribute('w:char') : '';
+				$stringText .= SymbolFontMapper::decodeSym($symFont, $symChar);
+			} else {
+				$stringText .= SymbolFontMapper::decodeText($contentNode->nodeValue, $runFont);
+			}
 		}
 
 		return $stringText;

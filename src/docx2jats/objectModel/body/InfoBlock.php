@@ -11,6 +11,7 @@
 
 use docx2jats\objectModel\DataObject;
 use docx2jats\objectModel\Document;
+use docx2jats\objectModel\SymbolFontMapper;
 use docx2jats\objectModel\traits\Bookmarkable;
 
 abstract class InfoBlock extends DataObject
@@ -38,7 +39,7 @@ abstract class InfoBlock extends DataObject
         // Identifying and parsing block element's label and title
         $runs = Document::$xpath->query('./w:r', $el);
         foreach ($runs as $key => $run) {
-            $textNodes = Document::$xpath->query('./w:t', $run);
+            $textNodes = Document::$xpath->query('./w:t|./w:sym', $run);
             if (!count($textNodes)) continue;
 
             // Detect if the text run contains a bookmark
@@ -46,7 +47,20 @@ abstract class InfoBlock extends DataObject
             $this->setBookmarks($run);
             if (count($this->refIds) > $refCount) continue; // Don't parse text if a text run
 
-            $parts[] = $textNodes[0]->nodeValue;
+            $runFont = SymbolFontMapper::extractRunFont($run, Document::$xpath);
+            $runText = '';
+            foreach ($textNodes as $textNode) {
+                if ($textNode->nodeName === 'w:sym') {
+                    $symFont = $textNode->hasAttribute('w:font') ? $textNode->getAttribute('w:font') : $runFont;
+                    $symChar = $textNode->hasAttribute('w:char') ? $textNode->getAttribute('w:char') : '';
+                    $runText .= SymbolFontMapper::decodeSym($symFont, $symChar);
+                } else {
+                    $runText .= SymbolFontMapper::decodeText($textNode->nodeValue, $runFont);
+                }
+            }
+            if ($runText !== '') {
+                $parts[] = $runText;
+            }
         }
 
         // Extract label and title
